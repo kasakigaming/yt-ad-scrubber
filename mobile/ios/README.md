@@ -75,7 +75,12 @@ tải video, bỏ Shorts…). Bạn cài file `.ipa` vào máy bằng công cụ
 
 ---
 
-## Cách B — Proxy + rewrite module (script bạn đã gửi)
+## Cách B — Proxy + rewrite module ⭐ (cài 1 lần, mở app YouTube gốc là hết ads)
+
+> 👉 **Đây là hướng bạn đã chọn.** Dự án có **module của riêng mình** (chạy local,
+> không phụ thuộc script bên thứ ba) ở [`shadowrocket/`](shadowrocket/README.md):
+> `yt-ad-scrubber.js` + `yt-ad-scrubber.module`. Xem hướng dẫn cài 4 bước ở đó.
+> Phần dưới là nền tảng kỹ thuật chung.
 
 Giữ **app YouTube gốc từ App Store**, nhưng chạy một app proxy local (tạo VPN giả
 + MITM) để **đọc và sửa response InnerTube** của YouTube, xóa phần mô tả ads khỏi
