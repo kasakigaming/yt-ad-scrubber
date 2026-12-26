@@ -38,6 +38,27 @@ var MARKERS = [
 // Example after tuning: { "player": [X, Y] } to drop fields X,Y from /player.
 var AD_FIELD_NUMBERS = {};
 
+// Diagnostics: record a rolling log into the proxy app's persistent store so you can
+// export a "debug code" from http://ytas.debug/ (served by yt-ad-debug.js) and send
+// it over — no packet capture needed. Only sizes / field shapes / matched markers are
+// stored: no URLs, cookies, tokens or account data.
+var DIAG = true;
+var DIAG_KEY = "ytas_diag";
+var DIAG_MAX = 50;
+function storeRead(k) { try { if (typeof $persistentStore !== "undefined") return $persistentStore.read(k); if (typeof $prefs !== "undefined") return $prefs.valueForKey(k); } catch (e) {} return null; }
+function storeWrite(v, k) { try { if (typeof $persistentStore !== "undefined") return $persistentStore.write(v, k); if (typeof $prefs !== "undefined") return $prefs.setValueForKey(v, k); } catch (e) {} return false; }
+function recordDiag(entry) {
+  if (!DIAG) return;
+  try {
+    var arr = []; var s = storeRead(DIAG_KEY);
+    if (s) { try { arr = JSON.parse(s) || []; } catch (e) { arr = []; } }
+    arr.push(entry);
+    while (arr.length > DIAG_MAX) arr.shift();
+    storeWrite(JSON.stringify(arr), DIAG_KEY);
+  } catch (e) {}
+}
+function rootShape(buf) { try { var f = parse(buf); if (!f) return "n/a"; return f.slice(0, 60).map(function (x) { return x.no + ":" + x.wt; }).join(","); } catch (e) { return "err"; } }
+
 function log() { if (DEBUG) { try { console.log.apply(console, ["[YT-Ad-Scrubber/iOS]"].concat([].slice.call(arguments))); } catch (e) {} } }
 
 function toBytes(s) { var a = []; for (var i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 0xff); return a; }
@@ -114,8 +135,9 @@ function directMarker(buf) {
   return null;
 }
 
-// Recursively strip. Returns { bytes:Array, changed:bool }.
-function process(buf, endpoint, depth) {
+// Recursively strip. Returns { bytes:Array, changed:bool }. stats (optional) tallies
+// what was dropped, for the debug log.
+function process(buf, endpoint, depth, stats) {
   if (depth > 40) return { bytes: null, changed: false };
   var fields = parse(buf);
   if (!fields) return { bytes: null, changed: false }; // not a message; caller keeps raw
@@ -123,13 +145,13 @@ function process(buf, endpoint, depth) {
   var out = [], changed = false;
   for (var i = 0; i < fields.length; i++) {
     var f = fields[i];
-    if (dropNums && dropNums.indexOf(f.no) !== -1) { changed = true; log("drop field#", f.no, "(" + endpoint + ")"); continue; }
+    if (dropNums && dropNums.indexOf(f.no) !== -1) { changed = true; if (stats) { stats.dropped++; stats.markers["field#" + f.no] = 1; } log("drop field#", f.no, "(" + endpoint + ")"); continue; }
     if (f.wt === 2) {
       var pay = buf.subarray ? buf.subarray(f.payStart, f.payEnd) : buf.slice(f.payStart, f.payEnd);
       if (isMessage(pay)) {
         var hit = directMarker(pay);
-        if (hit) { changed = true; log("drop ad msg", "field#" + f.no, "len=" + pay.length, "marker=" + String.fromCharCode.apply(null, hit)); continue; }
-        var r = process(pay, endpoint, depth + 1);
+        if (hit) { changed = true; if (stats) { stats.dropped++; stats.markers[String.fromCharCode.apply(null, hit)] = 1; } log("drop ad msg", "field#" + f.no, "len=" + pay.length, "marker=" + String.fromCharCode.apply(null, hit)); continue; }
+        var r = process(pay, endpoint, depth + 1, stats);
         if (r.bytes && r.changed) { emitField(out, f.no, 2, r.bytes); changed = true; continue; }
       }
     }
@@ -138,9 +160,12 @@ function process(buf, endpoint, depth) {
   return { bytes: out, changed: changed };
 }
 
+var _lastStats = null;
 function stripTop(bytes, endpoint) {
+  var stats = { dropped: 0, markers: {} };
+  _lastStats = stats;
   try {
-    var r = process(bytes, endpoint, 0);
+    var r = process(bytes, endpoint, 0, stats);
     if (r.bytes && r.changed) {
       var out = new Uint8Array(r.bytes.length);
       out.set(r.bytes);
@@ -168,6 +193,15 @@ if (typeof $response !== "undefined") {
     else {
       var inBytes = (raw instanceof Uint8Array) ? raw : new Uint8Array(raw);
       var result = stripTop(inBytes, ep);
+      try {
+        recordDiag({
+          t: Date.now(), ep: ep, inLen: inBytes.length,
+          outLen: result ? result.length : inBytes.length,
+          drop: (_lastStats && _lastStats.dropped) || 0,
+          mk: _lastStats ? Object.keys(_lastStats.markers) : [],
+          root: rootShape(inBytes)
+        });
+      } catch (e) {}
       if (result) $done({ bodyBytes: result.buffer });
       else $done({});
     }

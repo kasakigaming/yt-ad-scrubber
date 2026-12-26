@@ -6,7 +6,9 @@ của người khác — đây là **module của chính dự án**, chạy **ho
 
 - `yt-ad-scrubber.js` — bộ gỡ ads: parse protobuf InnerTube và xóa các message ads,
   rồi đóng gói lại. **An toàn tuyệt đối cho video**: lỗi parse là trả nguyên response.
-- `yt-ad-scrubber.module` — manifest Shadowrocket (khai báo MITM host + luật script).
+- `yt-ad-debug.js` — trang debug: mở `http://ytas.debug/` trong Safari để xem module
+  đã làm gì và **copy mã debug** gửi mình (không cần packet capture).
+- `yt-ad-scrubber.module` — manifest Shadowrocket (MITM host + 2 luật script).
 
 > ⚠ **Trạng thái: beta, CHƯA test trên iPhone thật.** Codec đã test bằng protobuf
 > tổng hợp (gỡ đúng message ads, giữ nguyên nội dung, đóng gói lại hợp lệ), nhưng
@@ -38,6 +40,24 @@ desktop, chỉ khác định dạng là protobuf thay vì JSON.)
    *Block QUIC*, hoặc thêm luật REJECT UDP 443 tới host API/video của Google.
 
 Xong → bật Shadowrocket (icon VPN) → **mở app YouTube gốc**, không đụng gì thêm.
+
+## Copy debug (theo dõi khi bấm vào app YouTube) ⭐
+Giống nút debug bên extension desktop, nhưng cho iOS — không cần popup, không cần
+packet capture:
+1. Dùng app YouTube như bình thường (phát vài video có ads).
+2. Mở Safari → vào **`http://ytas.debug/`** (http, **không** https).
+3. Trang hiện bảng: mỗi response (player/next/…) đã **gỡ bao nhiêu message ads**,
+   **marker** nào khớp, và **cấu trúc field gốc** (`no:wt`). Hàng màu cam = nghi còn
+   lọt ads.
+4. Bấm **Copy mã debug** (`YTASIOS1:…`) → gửi mình. Mình giải mã để biết chính xác
+   module đang chặn/bỏ sót gì và chốt field ads cần gỡ.
+   - `http://ytas.debug/clear` để xoá log; tắt ghi log thì đặt `var DIAG = false;`
+     trong `yt-ad-scrubber.js`.
+   - Mã debug **chỉ chứa** kích thước + cấu trúc field + marker — **không** có
+     URL/cookie/token/thông tin tài khoản.
+
+> Trang này chạy nhờ luật `yt-ad-debug` (http-request tới `ytas.debug`) trong module.
+> Là http thường nên không cần cert cho trang này.
 
 ## Kiểm tra / Tinh chỉnh
 - Mở `yt-ad-scrubber.js`, đặt `var DEBUG = true;` để in ra những gì bị gỡ (kích thước

@@ -12,6 +12,10 @@ hostname = %APPEND% youtubei.googleapis.com
 # raw yt-ad-scrubber.js: a public raw URL, or a file you added locally in Shadowrocket.
 yt-ad-scrubber = type=http-response, pattern=^https://youtubei\.googleapis\.com/youtubei/v1/(player|next|browse|search|guide|reel_watch_sequence|get_watch), requires-body=1, binary-body-mode=1, script-path=yt-ad-scrubber.js
 
+# Debug page: open http://ytas.debug/ in Safari to see what the stripper did and copy
+# a debug code. http://ytas.debug/clear resets it. (Plain http; no MITM cert needed.)
+yt-ad-debug = type=http-request, pattern=^http://ytas\.debug/, requires-body=0, script-path=yt-ad-debug.js
+
 # NOTE on QUIC: the YouTube app prefers QUIC/HTTP3 (UDP 443), which MITM cannot read.
 # You MUST block QUIC for YouTube or this module sees nothing. Shadowrocket: enable
 # "Block QUIC" (Settings) or add a rule to REJECT UDP 443 to the Google video/API
