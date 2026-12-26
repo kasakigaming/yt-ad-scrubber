@@ -10,6 +10,13 @@ của người khác — đây là **module của chính dự án**, chạy **ho
   đã làm gì và **copy mã debug** gửi mình (không cần packet capture).
 - `yt-ad-scrubber.module` — manifest Shadowrocket (MITM host + 2 luật script).
 
+> ✅ **Cài nhanh:** các file đã được đưa lên một gist công khai sẵn sàng nạp vào
+> Shadowrocket. Dán URL module này vào *Config → Modules → ＋*:
+> ```
+> https://gist.githubusercontent.com/kasakigaming/e056f669ce289d6250024e3bfca76eac/raw/yt-ad-scrubber.module
+> ```
+> (Module đã trỏ `script-path` tới 2 script trong cùng gist — không cần sửa gì.)
+
 > ⚠ **Trạng thái: beta, CHƯA test trên iPhone thật.** Codec đã test bằng protobuf
 > tổng hợp (gỡ đúng message ads, giữ nguyên nội dung, đóng gói lại hợp lệ), nhưng
 > response thật của app YouTube iOS có thể cần **1 lần tinh chỉnh** (xem *Tinh chỉnh*).
