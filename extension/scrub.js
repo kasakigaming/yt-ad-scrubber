@@ -20,7 +20,10 @@
   var AD_FIELDS = [
     "adPlacements", "adSlots", "playerAds", "adBreakHeartbeatParams",
     "adParams", "adThrottled", "adSafetyReason", "adServingData",
-    "adBreakServiceRenderer", "playerAdBreakRenderer"
+    "adBreakServiceRenderer", "playerAdBreakRenderer",
+    // Tracking renderer that carries ad view-through conversion pings; the mobile
+    // InnerTube rewrite modules strip it too, so we match it for parity.
+    "pageadViewthroughConversionRenderer"
   ];
   // Quick top-level trigger keys: only deep-walk objects that look like a player
   // response / InnerTube payload, so the JSON.parse hook stays cheap.
