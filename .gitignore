@@ -1,0 +1,13 @@
+# Logs
+*.log
+
+# Python build artifacts
+__pycache__/
+*.pyc
+
+# Browser-generated artifacts when loading the extension unpacked
+extension/_metadata/
+
+# OS / editor
+.DS_Store
+Thumbs.db

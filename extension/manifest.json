@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "YT Ad Scrubber (ytb-premium)",
+  "version": "1.5.0",
+  "description": "Removes YouTube video ads (strips ad descriptors from the player response + auto-kills any ad that still reaches the screen), blocks ad/tracking hosts, and defaults each video to the best available quality (up to 8K, premium bitrate when entitled) while respecting manual changes. Popup control panel included.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "YT Ad Scrubber",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": ["config-bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
+      ],
+      "js": ["scrub.js", "quality.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "ad_hosts", "enabled": true, "path": "rules.json" }
+    ]
+  },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["declarativeNetRequest", "scripting", "storage", "clipboardWrite"],
+  "host_permissions": [
+    "*://www.youtube.com/*",
+    "*://m.youtube.com/*",
+    "*://www.youtube-nocookie.com/*"
+  ],
+  "web_accessible_resources": [
+    { "resources": ["scrub.js", "quality.js", "config-bridge.js"], "matches": ["*://*.youtube.com/*"] }
+  ]
+}
