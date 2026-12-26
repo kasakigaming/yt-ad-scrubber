@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "YT Ad Scrubber (ytb-premium)",
-  "version": "1.6.0",
+  "version": "1.6.1",
+  "version_name": "1.6.1-beta",
   "description": "Removes YouTube video ads (strips ad descriptors from the player response + auto-kills any ad that still reaches the screen), blocks ad/tracking hosts, and defaults each video to the best available quality (up to 8K, premium bitrate when entitled) while respecting manual changes. Popup control panel included.",
   "icons": {
     "16": "icons/icon16.png",
