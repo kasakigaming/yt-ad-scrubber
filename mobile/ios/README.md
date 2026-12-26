@@ -7,8 +7,13 @@
 > Extension MV3 trong repo này **chỉ chạy trên trình duyệt desktop** (Chrome/Edge).
 > iOS không cho cài extension MV3 kiểu đó vào **app YouTube**, nên iOS cần cách khác.
 
-Trên iOS có đúng 2 cách khả thi để làm app YouTube **sạch ads hoàn toàn** (không
-phải "skip", mà là không hiện):
+> **Bạn hỏi "proxy qua webapp cho iOS được không?" → Có.** Đó là **Cách C** bên
+> dưới (xem [`webapp/README.md`](webapp/README.md)): dùng YouTube trong trình duyệt
+> như một webapp, **không cần proxy VPN, không cần cài cert, không sideload**. Gồm
+> Piped/Invidious (0 cài đặt) hoặc userscript chạy đúng `scrub.js` của dự án
+> ([`webapp/yt-ad-scrubber.user.js`](webapp/yt-ad-scrubber.user.js)).
+
+Trên iOS có 3 cách khả thi để YouTube **sạch ads** (không phải "skip", mà là không hiện):
 
 | | Cách A — App đã mod (uYouPlus) | Cách B — Proxy rewrite (Shadowrocket…) |
 |---|---|---|
@@ -20,9 +25,13 @@ phải "skip", mà là không hiện):
 | Rủi ro hỏng khi YouTube update | Trung bình (chờ bản mod mới) | Trung bình (chờ module update) |
 | Khớp với script bạn đã gửi | Không | **Có** — script đó chính là module cách B |
 
-**Gợi ý của mình:** nếu bạn muốn *dễ, không cài cert, nhiều tính năng* → **Cách A
-(uYouPlus)**. Nếu bạn muốn *giữ app gốc, không đụng vào app, một lần cấu hình chạy
-mãi* và chấp nhận mua + cài cert → **Cách B**. Script bạn dán là của Cách B.
+Và **Cách C — webapp** (trong trình duyệt, không proxy/không cert): xem
+[`webapp/README.md`](webapp/README.md).
+
+**Gợi ý của mình:** muốn *nhẹ nhất, không cài cert, thử ngay* → **Cách C (webapp)**.
+Muốn *app YouTube thật đã mod, nhiều tính năng* → **Cách A (uYouPlus)**. Muốn *giữ
+app gốc, cấu hình một lần chạy mãi* và chấp nhận mua app + cài cert → **Cách B**
+(script bạn dán là của Cách B).
 
 ---
 
