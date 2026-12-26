@@ -15,13 +15,16 @@
   if (window.__ytAdScrubberInstalled) return;
   window.__ytAdScrubberInstalled = true;
 
-  var VERSION = "1.5";
+  var VERSION = "1.6.0-beta";
   var TAG = "[YT-Ad-Scrubber]";
   var AD_FIELDS = [
     "adPlacements", "adSlots", "playerAds", "adBreakHeartbeatParams",
     "adParams", "adThrottled", "adSafetyReason", "adServingData",
     "adBreakServiceRenderer", "playerAdBreakRenderer"
   ];
+  // Quick top-level trigger keys: only deep-walk objects that look like a player
+  // response / InnerTube payload, so the JSON.parse hook stays cheap.
+  var TRIGGER = AD_FIELDS.concat(["streamingData", "playerResponse", "playerResponseJson", "onResponseReceivedEndpoints"]);
 
   function log() { try { console.log.apply(console, [TAG].concat([].slice.call(arguments))); } catch (e) {} }
   function warn() { try { console.warn.apply(console, [TAG].concat([].slice.call(arguments))); } catch (e) {} }
@@ -51,34 +54,47 @@
   }
   window.__ytasPlog = plog;
 
-  function counts(o) {
-    var c = {};
-    if (o && typeof o === "object") {
-      for (var i = 0; i < AD_FIELDS.length; i++) {
-        var v = o[AD_FIELDS[i]];
-        if (v !== undefined) c[AD_FIELDS[i]] = Array.isArray(v) ? v.length : (typeof v === "object" ? "obj" : v);
+  // Recursive walk: delete AD_FIELDS wherever they appear (ad pods are often
+  // nested, e.g. inside onResponseReceivedEndpoints or a wrapped playerResponse),
+  // and tally what was removed. Bounded by depth + a node budget so it stays fast.
+  function deepWalk(o, depth, tally, del, budget) {
+    if (!o || typeof o !== "object" || depth > 12 || budget.n <= 0) return;
+    budget.n--;
+    if (Array.isArray(o)) {
+      for (var i = 0; i < o.length && budget.n > 0; i++) deepWalk(o[i], depth + 1, tally, del, budget);
+      return;
+    }
+    for (var j = 0; j < AD_FIELDS.length; j++) {
+      var f = AD_FIELDS[j];
+      if (o[f] !== undefined) {
+        var val = o[f];
+        tally[f] = (tally[f] || 0) + (Array.isArray(val) ? (val.length || 1) : 1);
+        if (del) { try { delete o[f]; } catch (e) {} }
       }
     }
-    return c;
-  }
-  function strip(o) {
-    if (o && typeof o === "object") {
-      for (var i = 0; i < AD_FIELDS.length; i++) {
-        if (o[AD_FIELDS[i]] !== undefined) { try { delete o[AD_FIELDS[i]]; } catch (e) {} }
-      }
+    for (var k in o) {
+      var v = o[k];
+      if (v && typeof v === "object") deepWalk(v, depth + 1, tally, del, budget);
     }
-    return o;
   }
-  // strip + log if anything was present
+  // Non-destructive deep tally (diagnostics).
+  function counts(o) { var t = {}; deepWalk(o, 0, t, false, { n: 40000 }); return t; }
+  // Deep strip + log if anything was present.
   function scrub(o, src) {
     if (!enabled()) return o;
     if (o && typeof o === "object") {
-      var found = counts(o);
+      var found = {};
+      deepWalk(o, 0, found, true, { n: 40000 });
       var has = false; for (var k in found) { has = true; break; }
-      strip(o);
       if (has) { window.__ytas.blocks++; window.__ytas.last = { src: src, found: found, t: Date.now() }; plog("block", { src: src, found: found }); log("✓ blocked ads [" + src + "]:", JSON.stringify(found)); }
     }
     return o;
+  }
+  // Does a parsed object look like an ad-bearing payload worth deep-walking?
+  function looksAdBearing(o) {
+    if (!o || typeof o !== "object") return false;
+    for (var i = 0; i < TRIGGER.length; i++) if (o[TRIGGER[i]] !== undefined) return true;
+    return false;
   }
 
   // 1) Embedded global (full page load), race-hardened.
@@ -99,15 +115,29 @@
     }
   }
   guard("ytInitialPlayerResponse");
+  guard("ytInitialData");
+
+  // 1b) JSON.parse hook — race-proof. Catches the player response no matter how
+  // it is parsed (fetch .json(), XHR, inline bootstrap). Only ad-bearing payloads
+  // are deep-walked, so ordinary parses stay cheap.
+  var origParse = JSON.parse;
+  try {
+    JSON.parse = function (text, reviver) {
+      var o = origParse.call(JSON, text, reviver);
+      try { if (enabled() && looksAdBearing(o)) scrub(o, "json.parse"); } catch (e) {}
+      return o;
+    };
+  } catch (e) {}
 
   // 2) SPA navigations via fetch / XHR.
   function isAdApi(url) {
     return url.indexOf("/youtubei/v1/player") !== -1 ||
            url.indexOf("/youtubei/v1/next") !== -1 ||
-           url.indexOf("/youtubei/v1/reel") !== -1;
+           url.indexOf("/youtubei/v1/reel") !== -1 ||
+           url.indexOf("/youtubei/v1/browse") !== -1;
   }
   function scrubText(text, src) {
-    try { var j = JSON.parse(text); scrub(j, src); return JSON.stringify(j); } catch (e) { return text; }
+    try { var j = origParse.call(JSON, text); scrub(j, src); return JSON.stringify(j); } catch (e) { return text; }
   }
   var origFetch = window.fetch;
   if (origFetch) {
@@ -171,7 +201,12 @@
     if (v) {
       try {
         var d = v.duration;
-        if (d && isFinite(d) && v.currentTime < d - 0.15) { v.currentTime = d; acted = true; how.push("seek-end"); }
+        if (d && isFinite(d) && d > 0) {
+          if (v.currentTime < d - 0.1) { v.currentTime = d; acted = true; how.push("seek-end"); }
+        } else if (v.currentTime < 1e6) {
+          // unknown / Infinity duration (live-style ad) — jump far ahead to end it
+          v.currentTime = 1e7; acted = true; how.push("seek-far");
+        }
         if (v.playbackRate !== 16) { v.playbackRate = 16; }
         if (!v.muted) { v.muted = true; }
       } catch (e) {}
@@ -233,6 +268,21 @@
     }, 250);
   }
   watchAds();
+
+  // 4) bfcache / session-restore (the "restart Edge and the tab comes back" case):
+  // content scripts are NOT re-run on a bfcache restore, and the player may already
+  // hold an un-stripped response. Re-scrub the live response on restore/visibility.
+  function rescrubLive(src) {
+    try {
+      var mp = document.getElementById("movie_player");
+      if (mp && mp.getPlayerResponse) { var pr = mp.getPlayerResponse(); if (pr) scrub(pr, src); }
+    } catch (e) {}
+    try { if (window.ytInitialPlayerResponse) scrub(window.ytInitialPlayerResponse, src); } catch (e) {}
+  }
+  window.addEventListener("pageshow", function (e) {
+    if (e && e.persisted) { plog("pageshow-bfcache", {}); rescrubLive("pageshow(bfcache)"); }
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) rescrubLive("visible"); });
 
   // Diagnostic snapshot for the popup's "debug code". Works in any browser — no
   // remote-debugging port needed. Contains only playback/ad diagnostics and the

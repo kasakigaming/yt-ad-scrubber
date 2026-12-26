@@ -6,6 +6,14 @@ const KEY = "__ytas_cfg";
 const DEF = { enabled: true, forceQuality: true, cap: null };
 
 const $ = (id) => document.getElementById(id);
+function manifestVer() {
+  try { const m = chrome.runtime.getManifest(); return "v" + (m.version_name || m.version); } catch (e) { return "v1.6.0-beta"; }
+}
+function setVer() {
+  const v = manifestVer();
+  els.ver.textContent = v;
+  els.ver.classList.toggle("beta", /beta/i.test(v));
+}
 const els = {
   disc: $("disc"), shieldPath: $("shieldPath"), status: $("status"), sub: $("sub"),
   ver: $("ver"), toggle: $("toggle"), nBlocked: $("nBlocked"), nKilled: $("nKilled"),
@@ -87,18 +95,17 @@ async function refreshStats() {
   if (!tab || !isYT(tab.url)) {
     els.nBlocked.textContent = "—"; els.nKilled.textContent = "—";
     els.qnow.textContent = ""; els.hint.style.display = "block";
-    els.ver.textContent = "v1.5.0";
+    setVer();
     return;
   }
   els.hint.style.display = "none";
+  setVer();
   const live = await readLive(tab.id);
   if (live && live.ytas) {
     els.nBlocked.textContent = live.ytas.blocks != null ? live.ytas.blocks : 0;
     els.nKilled.textContent = live.ytas.adsKilled != null ? live.ytas.adsKilled : 0;
-    els.ver.textContent = "v" + (live.ytas.version || "1.3") + ".0";
   } else {
     els.nBlocked.textContent = "0"; els.nKilled.textContent = "0";
-    els.ver.textContent = "v1.5.0";
   }
   if (live && live.ythd) {
     const q = live.ythd.applied || "—";
