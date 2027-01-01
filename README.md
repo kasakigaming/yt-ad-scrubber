@@ -13,6 +13,10 @@ the common case no ad is ever scheduled. For the rare ad that still reaches the 
 (e.g. server‑injected), a second layer ends it instantly. The result is a clean video,
 free quality selection, and a small control panel — no account, no server, no tracking.
 
+<p align="center">
+  <img src="docs/img/popup.png" alt="YT Ad Scrubber control panel" width="320">
+</p>
+
 > [!IMPORTANT]
 > This is a personal / educational project. It is **not affiliated with, endorsed by, or
 > connected to YouTube or Google**. Blocking ads may conflict with YouTube's Terms of
@@ -23,11 +27,13 @@ free quality selection, and a small control panel — no account, no server, no 
 ## Table of contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Installation](#installation)
   - [Desktop (Chrome / Edge)](#desktop-chrome--edge)
   - [Mobile (iOS / Android)](#mobile-ios--android)
 - [How it works](#how-it-works)
 - [Control panel & debug code](#control-panel--debug-code)
+- [Documentation](#documentation)
 - [Privacy](#privacy)
 - [Known limitations](#known-limitations)
 - [Project layout](#project-layout)
@@ -49,6 +55,18 @@ free quality selection, and a small control panel — no account, no server, no 
   a one‑click **debug code** you can share for diagnosis.
 - **Local only.** No account, no remote server, no analytics. Settings live in
   `chrome.storage.local`.
+
+---
+
+## Screenshots
+
+| Control panel | On YouTube |
+|---|---|
+| <img src="docs/img/popup.png" alt="popup" width="300"> | <img src="docs/img/youtube.png" alt="clean YouTube player" width="420"> |
+
+The popup shows the master toggle, live `blocks` / `kills` counters, and the quality cap.
+On a YouTube tab the video plays clean — `window.__ytas` reports `adsSeen: 0`, `adsKilled: 0`
+while `blocks` climbs (each re-delivery of the ad config is stripped again).
 
 ---
 
@@ -118,6 +136,19 @@ stripped again; the health check is that **no ad ever reaches the screen**.
 The **Debug code** button copies a compact `YTAS1:…` snapshot (playback + ad diagnostics
 and a short event log — **no cookies, tokens or account data**) so any issue can be
 diagnosed from any browser without a remote‑debugging port.
+
+---
+
+## Documentation
+
+Full docs live in **[`docs/`](docs/README.md)**:
+
+- **[Install & use the extension](extension/README.md)**
+- **[Architecture & research notes](docs/architecture.md)** — how YouTube ads work
+  (`rGa` / `Feb`, placement kinds), the two‑layer block, the CDP research daemon, the
+  PoToken wall, and why the "1080p Premium" bitrate is gated server‑side.
+- **[Settings & debug‑code reference](docs/README.md#settings-reference)**
+- **[Mobile (iOS / Android)](mobile/ios/README.md)**
 
 ---
 
