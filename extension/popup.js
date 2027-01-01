@@ -7,7 +7,7 @@ const DEF = { enabled: true, forceQuality: true, cap: null };
 
 const $ = (id) => document.getElementById(id);
 function manifestVer() {
-  try { const m = chrome.runtime.getManifest(); return "v" + (m.version_name || m.version); } catch (e) { return "v1.6.1-beta"; }
+  try { const m = chrome.runtime.getManifest(); return "v" + (m.version_name || m.version); } catch (e) { return "v1.6.1"; }
 }
 function setVer() {
   const v = manifestVer();

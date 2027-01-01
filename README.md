@@ -1,145 +1,166 @@
-# ytb-premium — YouTube ad analysis & blocker
+# YT Ad Scrubber
 
-Reverse-engineers how YouTube serves ads and blocks them by neutralizing the
-ad config **at arrival** (before the player reads it), driven over the Chrome
-DevTools Protocol (CDP). Verified on Microsoft Edge (Chromium) 159, player
-`base.js` version `32ecd6ef`.
+**A free, open browser extension that makes YouTube genuinely ad‑free — it *removes* ads, it doesn't just skip them.**
 
-## How YouTube ads work (desktop web)
+![version](https://img.shields.io/badge/version-1.6.1-blue)
+![platform](https://img.shields.io/badge/platform-Chrome%20%7C%20Edge%20(Chromium)-informational)
+![manifest](https://img.shields.io/badge/manifest-v3-success)
+![status](https://img.shields.io/badge/ads-blocked%2C%20not%20skipped-brightgreen)
 
-The player (`base.js`) decides everything from fields in the *player response*:
+YT Ad Scrubber neutralizes YouTube's ad configuration **at arrival** — it strips the
+ad descriptors out of the player response *before* the player ever reads them, so in
+the common case no ad is ever scheduled. For the rare ad that still reaches the screen
+(e.g. server‑injected), a second layer ends it instantly. The result is a clean video,
+free quality selection, and a small control panel — no account, no server, no tracking.
 
-- `adPlacements`, `adSlots`, `playerAds` — the ad schedule/renderers.
-- `adThrottled`, `ssdaiAdsConfig` — throttle flag / server-stitched ad config.
+> [!IMPORTANT]
+> This is a personal / educational project. It is **not affiliated with, endorsed by, or
+> connected to YouTube or Google**. Blocking ads may conflict with YouTube's Terms of
+> Service; use it on your own responsibility.
 
-Key functions (de-minified):
+---
 
-- **`rGa(playerResponse)`** — pre-roll gatekeeper. Returns `true` only if an
-  `adPlacementRenderer` has kind `AD_PLACEMENT_KIND_START`, or an adSlot has
-  trigger `SLOT_TRIGGER_EVENT_BEFORE_CONTENT`.
-- **`Feb(a, b)`** — builds ad slots from `a.adSlots` / `a.playerAds`. Returns
-  empty (no ads) when `adThrottled` is set, or both arrays are empty.
+## Table of contents
 
-So **empty `adPlacements`/`adSlots`/`playerAds` ⇒ no ad pipeline runs** — the
-same state a Premium account receives.
+- [Features](#features)
+- [Installation](#installation)
+  - [Desktop (Chrome / Edge)](#desktop-chrome--edge)
+  - [Mobile (iOS / Android)](#mobile-ios--android)
+- [How it works](#how-it-works)
+- [Control panel & debug code](#control-panel--debug-code)
+- [Privacy](#privacy)
+- [Known limitations](#known-limitations)
+- [Project layout](#project-layout)
+- [License](#license)
 
-Placement kinds seen in code: `AD_PLACEMENT_KIND_START` (pre-roll), `_END`
-(post-roll), `_MILLISECONDS` / `_CUE_POINT_TRIGGERED` (mid-roll), `_PAUSE`
-(pause ad), `_SELF_START`, `_PREFETCH_TRIGGERED`.
+---
 
-### Where the ad config arrives
+## Features
 
-- **Full page load:** embedded directly in the watch-page HTML as
-  `window.ytInitialPlayerResponse` (there is **no** separate `/youtubei/v1/player`
-  XHR on first load).
-- **SPA navigation (clicking another video):** fetched via
-  `POST /youtubei/v1/player`.
+- **Ads removed, not skipped.** Deletes `adPlacements` / `adSlots` / `playerAds` and
+  related fields from the player response, recursively (nested ad pods included), before
+  the player reads them.
+- **Second‑layer safety net.** If a client‑side video ad still appears, it is ended
+  instantly (seek‑to‑end + skip/close), then your real speed and mute state are restored.
+- **Host‑level blocklist.** Blocks ad/tracking hosts via `declarativeNetRequest`.
+- **Free quality choice.** Defaults every video to the best available resolution (up to
+  8K) and respects any manual change you make.
+- **Popup control panel.** One click: on/off, quality cap, live block/kill counters, and
+  a one‑click **debug code** you can share for diagnosis.
+- **Local only.** No account, no remote server, no analytics. Settings live in
+  `chrome.storage.local`.
 
-A blocker must handle **both** paths.
+---
 
-## The block
+## Installation
 
-`yt_adblock.py` installs, via CDP:
+### Desktop (Chrome / Edge)
 
-1. `Page.addScriptToEvaluateOnNewDocument` — a document-start script that
-   - defines a setter on `window.ytInitialPlayerResponse` that strips the ad
-     fields the moment the embedded value is assigned, and
-   - wraps `fetch()` so `/youtubei/v1/player` responses are scrubbed before the
-     player reads them.
-2. `Network.setBlockedURLs` — hard-blocks ad/tracking hosts (pagead,
-   doubleclick, googlesyndication, ptracking, stats/ads, …).
+The extension ships unpacked (not on the Web Store yet):
 
-### Verified (not logged in)
+1. Download / clone this repository.
+2. Open `chrome://extensions` (or `edge://extensions`).
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the [`extension/`](extension/) folder.
+5. Open YouTube — ads are gone. Click the toolbar icon for the control panel.
 
-| Video | Before | After |
-|-------|--------|-------|
-| `dQw4w9WgXcQ` | `adPlacements: 1` (pre-roll) | `0 / 0 / 0` |
-| `9bZkp7q19f0` | `adPlacements: 2, playerAds: 1` | `0 / 0 / 0`, `playability: OK` |
+Details and troubleshooting: **[`extension/README.md`](extension/README.md)**.
 
-### Important: must stay running
+### Mobile (iOS / Android)
 
-`addScriptToEvaluateOnNewDocument` and `setBlockedURLs` are **removed when the
-CDP client disconnects**. The Python process must keep running (it drains CDP
-events to stay alive). Closing it ⇒ ads return on the next navigation.
+The desktop extension can't run inside the native YouTube app, so mobile uses a
+different approach. Full guide: **[`mobile/ios/README.md`](mobile/ios/README.md)**.
 
-### Not covered
+- **iOS — proxy module (stock YouTube app):** our own local Shadowrocket module rewrites
+  the InnerTube protobuf to strip ads — install once, open the app, no ads. See
+  [`mobile/ios/shadowrocket/`](mobile/ios/shadowrocket/README.md). Includes a copy‑debug
+  page at `http://ytas.debug/`.
+- **iOS — webapp (no proxy, no cert):** a userscript port of the blocker for Safari
+  (Userscripts app) / Orion, or a proxy frontend (Piped / Invidious) as a PWA. See
+  [`mobile/ios/webapp/`](mobile/ios/webapp/README.md).
+- **iOS — modded app:** uYouPlus via Sideloadly / AltStore / TrollStore.
+- **Android:** ReVanced (planned).
 
-**SSAP / SSDAI** — server-stitched ads muxed into the `googlevideo.com` media
-stream via `serverAbrStreamingUrl`. Field-stripping and host-blocking do **not**
-remove those; that would require stream-level handling.
+---
 
-## Usage
+## How it works
 
-```powershell
-# one shot: launch a clean (logged-out) Edge + start the blocker
-powershell -ExecutionPolicy Bypass -File run_adblock.ps1
+YouTube's player (`base.js`) decides whether and when to show ads entirely from fields in
+the **player response** — mainly `adPlacements`, `adSlots`, `playerAds`,
+`adBreakHeartbeatParams`. The ad config arrives three ways, and this extension covers all
+of them:
 
-# or against an Edge you already started with --remote-debugging-port=9333:
-#   get a page ws from http://127.0.0.1:9333/json
-python -I yt_adblock.py "ws://127.0.0.1:9333/devtools/page/<ID>" --verify "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+1. **Embedded global** — `window.ytInitialPlayerResponse` on a full page load, guarded via
+   a race‑proof property setter at `document_start`.
+2. **SPA fetches / XHR** — `/youtubei/v1/{player,next,reel,browse}` responses are rewritten
+   in flight.
+3. **Any parse** — a `JSON.parse` hook catches the payload however it is decoded, including
+   ad pods **nested** inside `onResponseReceivedEndpoints` (the session‑restore leak).
+
+Each candidate is deep‑walked (bounded by depth + a node budget) and every ad field is
+deleted, then the value is handed back clean. A 250 ms watcher forms the second layer:
+if the player enters `ad-showing`/`ad-interrupting`, the ad is seeked to its end, sped up
+and muted; skippable ads are clicked; overlays are closed; your pre‑ad speed/mute are
+restored afterward.
+
+The `cdp.py` / `yt_adblock.py` tooling in this repo is the research/automation harness that
+reverse‑engineers the player over the Chrome DevTools Protocol and verifies the strip.
+
+---
+
+## Control panel & debug code
+
+Click the toolbar icon for a small panel: master toggle, quality cap, and live counters
+(`blocks` = ad descriptors stripped, `kills` = on‑screen ads ended). A rising `blocks`
+count is normal — YouTube re‑sends the ad config periodically and each delivery is
+stripped again; the health check is that **no ad ever reaches the screen**.
+
+The **Debug code** button copies a compact `YTAS1:…` snapshot (playback + ad diagnostics
+and a short event log — **no cookies, tokens or account data**) so any issue can be
+diagnosed from any browser without a remote‑debugging port.
+
+---
+
+## Privacy
+
+- No account, no login, no remote server, no analytics.
+- Settings are stored locally in `chrome.storage.local`.
+- The debug code contains only playback/ad diagnostics; it redacts playlist IDs and
+  carries no cookies, tokens, or personal data.
+
+---
+
+## Known limitations
+
+- **Server‑stitched ads (SSAP / SSDAI)** are muxed into the video stream itself and cannot
+  be cleanly stripped client‑side; the second layer still minimizes them, and they are
+  reported as such in the log.
+- **"1080p Premium" enhanced bitrate is gated server‑side.** It is a separate media stream
+  that Google only serves to accounts with a Premium entitlement — verified absent from the
+  manifest for non‑Premium accounts (the menu entry shows as `playable: false`). No client
+  can conjure those bytes; a Premium subscription is the only way, and the extension already
+  selects the enhanced format when you are entitled.
+
+---
+
+## Project layout
+
+```
+extension/            MV3 browser extension (the product)
+  scrub.js              ad‑descriptor strip + on‑screen ad killer (MAIN world)
+  quality.js            best‑quality selector, respects manual changes
+  config-bridge.js      mirrors settings into the page (ISOLATED world)
+  background.js         service worker: defaults + injection
+  rules.json            declarativeNetRequest ad/tracking host blocklist
+  popup.html/.js        control panel + debug code
+mobile/ios/           iOS guides (proxy module, webapp userscript, modded app)
+cdp.py, yt_adblock.py research/automation harness (CDP) used to verify the strip
 ```
 
-Launch Edge manually with a dedicated profile (required for the debug port):
+---
 
-```
-msedge.exe --remote-debugging-port=9333 --user-data-dir="%TEMP%\edge-clean" --no-first-run
-```
+## License
 
-## Files
-
-- `extension/` — **MV3 browser extension** (the production form; load unpacked in
-  Edge/Chrome, works on your normal logged-in profile, re-applies on every F5).
-  See `extension/README.md`.
-- `cdp.py` — minimal stdlib CDP websocket client (no third-party deps).
-- `yt_adblock.py` — the ad-field scrubber + host blocklist daemon (analysis/demo
-  path; needs the debug port and must stay running).
-- `run_adblock.ps1` — launches a clean Edge and wires the daemon to it.
-
-## Roadmap — YouTube Android app
-
-Same server-driven model, different transport. Planned once the desktop path is
-confirmed OK:
-
-1. Spin up an Android emulator (AVD / `emulator`), install the YouTube app.
-2. The app uses the same InnerTube `/youtubei/v1/player` endpoint over HTTPS,
-   carrying the same `adPlacements`/`adSlots`/`playerAds`. Inspect with REA
-   (`inspect_adb_*`, `list_adb_packages`, `read_adb_logcat`) + a man-in-the-middle
-   proxy (mitmproxy) with a user-installed CA to see/alter the response.
-3. Blocking options to evaluate: response rewrite at the proxy (strip the same
-   fields) vs. host blocklist. Note newer app builds pin certs / use SSAP, so a
-   proxy rewrite may need more work and won't touch stream-stitched ads.
-4. Verify on the emulator: play an ad-heavy video, confirm no pre/mid-roll.
-
-## Findings: the PoToken wall (custom player)
-
-`clean_player.js` (client-spoof + MSE custom player, to be SSAP-proof) was taken
-end to end and every layer works EXCEPT full streaming:
-
-- IOS InnerTube client returns an ad-free response with direct, non-throttled
-  URLs (`adPlacements/adSlots/playerAds = 0`, `n`-param absent). ✅
-- CORS fetch of a segment from the youtube.com origin works. ✅
-- MSE (2 SourceBuffers) + `sidx` segment-index parsing + initial buffering +
-  decode all work. ✅
-- **Deep byte ranges return HTTP 403.** The media URL is signed (`sig`/`lsig`)
-  but has **no `pot`** (Proof-of-Origin Token). YouTube serves only the opening
-  chunk without a valid PoToken and 403s the rest — its anti-bot/anti-adblock
-  gate. ANDROID_VR now returns "Sign in to confirm you're not a bot".
-- The WEB session's PoToken is **not** reusable: it is not in any URL; it rides
-  inside the SABR POST body (protobuf, minted by BotGuard) and is bound to the
-  WEB client + visitorData, so it does not validate iOS-client URLs.
-
-**Consequence:** the direct-URL custom player cannot stream whole videos without
-minting a valid PoToken (running YouTube's BotGuard attestation in-page). That is
-a large, very fragile sub-project. It does NOT block the shipping extension:
-`scrub.js` strips the ad descriptor and lets YouTube's own player play its SABR
-content stream (PoToken handled by YouTube) — smooth, seamless, ad-free for
-today's client-side ads. **The extension is the shipping artifact;
-`clean_player.js` is research, blocked on PoToken.**
-
-## iOS devices
-
-A desktop-style extension does not help the native YouTube **app** on iOS (nor on
-Android). Realistic iOS options: YouTube Premium; sideloaded patched clients
-(uYouPlus / YTLitePlus via AltStore/Sideloadly); or a Safari content blocker for
-youtube.com **in Safari only**. (Note: the "IOS client" used above is just an API
-identity in requests — unrelated to running on an iPhone.)
+No license has been chosen yet, so default copyright applies (all rights reserved). If you
+intend this to be open source, add a `LICENSE` file — GPLv3 (as used by uBlock Origin) or
+MIT are common choices.

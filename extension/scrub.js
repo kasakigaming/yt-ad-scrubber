@@ -15,7 +15,7 @@
   if (window.__ytAdScrubberInstalled) return;
   window.__ytAdScrubberInstalled = true;
 
-  var VERSION = "1.6.1-beta";
+  var VERSION = "1.6.1";
   var TAG = "[YT-Ad-Scrubber]";
   var AD_FIELDS = [
     "adPlacements", "adSlots", "playerAds", "adBreakHeartbeatParams",
